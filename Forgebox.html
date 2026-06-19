@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FORGEBOX</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+<style>
+  :root{
+    --ink:#0E1014;
+    --panel:#15171D;
+    --panel-2:#1B1E26;
+    --border:#262A34;
+    --border-soft:#1F222B;
+    --text-hi:#ECE9E2;
+    --text-mid:#AFB2BD;
+    --text-low:#6E727E;
+    --user-bubble:#1F2229;
+    --danger:#FF6B6B;
+    --danger-dim:rgba(255,107,107,0.12);
+
+    --accent:#8B9DFF;
+    --accent-dim:rgba(139,157,255,0.14);
+    --accent-soft:rgba(139,157,255,0.45);
+
+    --code-key:#B79CFF;
+    --code-str:#9FD89C;
+    --code-fn:#FFC179;
+    --code-num:#7FD8D8;
+    --code-cmt:#6E727E;
+  }
+  [data-mode="build"]{
+    --accent:#FF9447;
+    --accent-dim:rgba(255,148,71,0.14);
+    --accent-soft:rgba(255,148,71,0.5);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--ink);
+    color:var(--text-hi);
+    font-family:'Inter',system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  #app{
+    display:flex;
+    height:100vh;
+    overflow:hidden;
+    transition:background .3s ease;
+  }
+
+  /* ---------- Scrollbars ---------- */
+  ::-webkit-scrollbar{width:8px;height:8px;}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+
+  /* ---------- Sidebar ---------- */
+  #sidebar{
+    width:248px;
+    flex-shrink:0;
+    background:var(--panel);
+    border-right:1px solid var(--border-soft);
+    display:flex;
+    flex-direction:column;
+    transition:transform .25s ease;
+  }
+  .brand{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:18px 16px 14px;
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:15px;
+    letter-spacing:.06em;
+  }
+  .brand .dot{
+    width:8px;height:8px;border-radius:2px;
+    background:var(--accent);
+    transition:background .3s ease;
+    box-shadow:0 0 10px var(--accent-soft);
+  }
+  .new-chat-btn{
+    margin:2px 14px 14px;
+    padding:9px 12px;
+    border:1px dashed var(--border);
+    background:transparent;
+    color:var(--text-mid);
+    border-radius:6px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    letter-spacing:.04em;
+    cursor:pointer;
+    text-align:left;
+    transition:border-color .15s, color .15s, background .15s;
+  }
+  .new-chat-btn:hover{
+    border-color:var(--accent-soft);
+    color:var(--text-hi);
+    background:var(--accent-dim);
+  }
+  #conv-list{
+    flex:1;
+    overflow-y:auto;
+    padding:0 8px;
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+  }
+  .conv-item{
+    position:relative;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:9px 10px 9px 12px;
+    border-radius:6px;
+    cursor:pointer;
+    color:var(--text-mid);
+    border-left:2px solid transparent;
+  }
+  .conv-item:hover{background:var(--panel-2);}
+  .conv-item.active{
+    background:var(--panel-2);
+    color:var(--text-hi);
+    border-left:2px solid var(--accent);
+  }
+  .conv-item .mode-chip{
+    width:6px;height:6px;border-radius:50%;
+    flex-shrink:0;
+  }
+  .conv-item.is-chat .mode-chip{background:#8B9DFF;}
+  .conv-item.is-build .mode-chip{background:#FF9447;}
+  .conv-item .conv-title{
+    flex:1;
+    font-size:13px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .conv-item .conv-del{
+    opacity:0;
+    background:none;border:none;color:var(--text-low);
+    cursor:pointer;font-size:13px;padding:2px 4px;
+    border-radius:4px;
+  }
+  .conv-item:hover .conv-del{opacity:1;}
+  .conv-item .conv-del:hover{color:var(--danger);}
+
+  .sidebar-foot{
+    padding:14px 16px 16px;
+    border-top:1px solid var(--border-soft);
+    font-family:'JetBrains Mono',monospace;
+    font-size:10.5px;
+    letter-spacing:.05em;
+    color:var(--text-low);
+    text-transform:uppercase;
+  }
+
+  /* ---------- Main ---------- */
+  #main{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    min-width:0;
+  }
+  #header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:14px 22px;
+    border-bottom:1px solid var(--border-soft);
+    flex-shrink:0;
+    gap:14px;
+  }
+  .header-left{display:flex;align-items:center;gap:12px;min-width:0;}
+  #menu-btn{
+    display:none;
+    background:none;border:none;color:var(--text-mid);
+    font-size:18px;cursor:pointer;padding:4px;
+  }
+  .conv-title-display{
+    font-size:13px;
+    color:var(--text-mid);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    font-family:'JetBrains Mono',monospace;
+  }
+  .header-right{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+
+  .mode-toggle{
+    position:relative;
+    display:flex;
+    background:var(--panel-2);
+    border:1px solid var(--border);
+    border-radius:7px;
+    padding:3px;
+    gap:2px;
+  }
+  .mode-toggle button{
+    position:relative;
+    z-index:2;
+    border:none;background:none;
+    padding:6px 14px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--text-mid);
+    cursor:pointer;
+    border-radius:5px;
+    transition:color .2s;
+  }
+  .mode-toggle button.active{color:#0E1014;}
+  .mode-toggle .slider{
+    position:absolute;
+    top:3px;bottom:3px;left:3px;
+    width:calc(50% - 3px);
+    background:var(--accent);
+    border-radius:5px;
+    transition:transform .25s cubic-bezier(.4,0,.2,1), background .3s ease;
+    z-index:1;
+  }
+  [data-mode="build"] .mode-toggle .slider{transform:translateX(100%);}
+
+  .icon-btn{
+    background:none;border:1px solid var(--border);
+    color:var(--text-low);
+    width:32px;height:32px;
+    border-radius:6px;
+    cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    transition:color .15s, border-color .15s;
+  }
+  .icon-btn:hover{color:var(--danger);border-color:var(--danger);}
+
+  /* ---------- Thread ---------- */
+  #thread-wrap{
+    flex:1;
+    overflow-y:auto;
+    display:flex;
+    justify-content:center;
+  }
+  #thread{
+    width:100%;
+    max-width:760px;
+    padding:28px 24px 12px;
+    display:flex;
+    flex-direction:column;
+    gap:22px;
+  }
+
+  /* Empty state */
+  #empty-state{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    gap:18px;
+    padding:40px 20px;
+    color:var(--text-mid);
+  }
+  #empty-state h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:26px;
+    font-weight:600;
+    color:var(--text-hi);
+    margin:0;
+    letter-spacing:.01em;
+  }
+  #empty-state p{margin:0;font-size:13.5px;max-width:380px;line-height:1.5;}
+  #chip-row{
+    display:flex;flex-wrap:wrap;gap:8px;justify-content:center;
+    max-width:560px;
+  }
+  .chip{
+    border:1px solid var(--border);
+    background:var(--panel-2);
+    color:var(--text-mid);
+    font-size:12.5px;
+    padding:8px 13px;
+    border-radius:7px;
+    cursor:pointer;
+    font-family:'Inter',sans-serif;
+    transition:border-color .15s, color .15s;
+  }
+  .chip:hover{border-color:var(--accent-soft);color:var(--text-hi);}
+
+  /* Messages */
+  .msg-row{display:flex;flex-direction:column;gap:6px;animation:rise .25s ease both;}
+  @keyframes rise{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+
+  .msg-row.user{align-items:flex-end;}
+  .user-bubble{
+    background:var(--user-bubble);
+    border:1px solid var(--border-soft);
+    border-radius:8px;
+    padding:10px 14px;
+    max-width:72%;
+    font-size:14.5px;
+    line-height:1.55;
+    white-space:pre-wrap;
+    color:var(--text-hi);
+  }
+
+  .msg-row.assistant{align-items:flex-start;width:100%;}
+  .asst-marker{
+    display:flex;align-items:center;gap:7px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:10.5px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--text-low);
+  }
+  .asst-marker .sq{
+    width:7px;height:7px;background:var(--accent);
+    transition:background .3s ease;
+  }
+  .asst-body{
+    font-size:14.5px;
+    line-height:1.65;
+    color:var(--text-hi);
+    width:100%;
+  }
+  .asst-body p{margin:0 0 10px;}
+  .asst-body p:last-child{margin-bottom:0;}
+  .asst-body ul{margin:0 0 10px;padding-left:20px;}
+  .asst-body li{margin-bottom:4px;}
+  .inline-code{
+    font-family:'JetBrains Mono',monospace;
+    background:var(--panel-2);
+    border:1px solid var(--border-soft);
+    padding:1px 5px;
+    border-radius:4px;
+    font-size:.9em;
+  }
+
+  /* error row */
+  .msg-row.error .err-box{
+    border:1px solid var(--danger);
+    background:var(--danger-dim);
+    border-radius:7px;
+    padding:11px 14px;
+    font-size:13px;
+    color:var(--danger);
+    display:flex;align-items:center;gap:12px;
+  }
+  .retry-btn{
+    border:1px solid var(--danger);
+    background:none;color:var(--danger);
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    padding:4px 10px;
+    border-radius:5px;
+    cursor:pointer;
+    white-space:nowrap;
+  }
+
+  /* loading */
+  .loading-row{display:flex;align-items:center;gap:10px;padding:2px 0;}
+  .pulse-sq{display:flex;gap:4px;}
+  .pulse-sq span{
+    width:6px;height:6px;background:var(--accent);
+    animation:pulse 1s infinite ease-in-out;
+  }
+  .pulse-sq span:nth-child(2){animation-delay:.15s;}
+  .pulse-sq span:nth-child(3){animation-delay:.3s;}
+  @keyframes pulse{0%,80%,100%{opacity:.25;transform:scale(.8);}40%{opacity:1;transform:scale(1);}}
+  .loading-label{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--text-low);
+  }
+
+  /* ---------- Code card ---------- */
+  .code-card{
+    position:relative;
+    margin:6px 0 14px;
+    border:1px solid var(--border);
+    border-radius:8px;
+    background:#0B0C10;
+    overflow:hidden;
+  }
+  .code-card-corner{
+    position:absolute;
+    width:14px;height:14px;
+    pointer-events:none;
+    z-index:3;
+  }
+  .code-card-corner.tl{top:-1px;left:-1px;border-top:2px solid var(--accent);border-left:2px solid var(--accent);border-radius:8px 0 0 0;}
+  .code-card-corner.tr{top:-1px;right:-1px;border-top:2px solid var(--accent);border-right:2px solid var(--accent);border-radius:0 8px 0 0;}
+  .code-card-header{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:8px 12px;
+    border-bottom:1px solid var(--border);
+    background:var(--panel-2);
+  }
+  .code-lang{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--text-low);
+  }
+  .copy-btn{
+    border:1px solid var(--border);
+    background:transparent;color:var(--text-mid);
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    padding:3px 9px;
+    border-radius:5px;
+    cursor:pointer;
+    transition:border-color .15s,color .15s;
+  }
+  .copy-btn:hover{border-color:var(--accent-soft);color:var(--text-hi);}
+  .copy-btn.copied{border-color:#9FD89C;color:#9FD89C;}
+  .code-card pre{
+    margin:0;
+    padding:14px 16px;
+    overflow-x:auto;
+    font-family:'JetBrains Mono',monospace;
+    font-size:13px;
+    line-height:1.6;
+  }
+  .code-card code{font-family:inherit;background:none;}
+
+  /* Prism token overrides */
+  .token.keyword{color:var(--code-key);}
+  .token.string,.token.attr-value{color:var(--code-str);}
+  .token.function,.token.class-name{color:var(--code-fn);}
+  .token.number,.token.boolean{color:var(--code-num);}
+  .token.comment{color:var(--code-cmt);font-style:italic;}
+  .token.operator,.token.punctuation{color:#9BA0AC;}
+  .token.tag,.token.selector{color:var(--code-key);}
+  .token.property{color:var(--code-num);}
+
+  /* ---------- Input area ---------- */
+  #input-wrap{
+    padding:14px 24px 20px;
+    display:flex;
+    justify-content:center;
+  }
+  #input-frame{
+    position:relative;
+    width:100%;
+    max-width:760px;
+  }
+  .input-corner{
+    position:absolute;width:12px;height:12px;pointer-events:none;
+  }
+  .input-corner.bl{bottom:-1px;left:-1px;border-bottom:2px solid var(--accent);border-left:2px solid var(--accent);border-radius:0 0 0 8px;}
+  .input-corner.br{bottom:-1px;right:-1px;border-bottom:2px solid var(--accent);border-right:2px solid var(--accent);border-radius:0 0 8px 0;}
+  #input-box{
+    display:flex;
+    align-items:flex-end;
+    gap:10px;
+    background:var(--panel-2);
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:10px 10px 10px 14px;
+    transition:border-color .2s;
+  }
+  #input-box:focus-within{border-color:var(--accent-soft);}
+  #prompt-input{
+    flex:1;
+    background:none;
+    border:none;
+    outline:none;
+    resize:none;
+    color:var(--text-hi);
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+    line-height:1.5;
+    max-height:160px;
+    padding:6px 0;
+  }
+  #prompt-input::placeholder{color:var(--text-low);}
+  #send-btn{
+    border:none;
+    background:var(--accent);
+    color:#0E1014;
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    letter-spacing:.04em;
+    font-weight:600;
+    padding:9px 16px;
+    border-radius:6px;
+    cursor:pointer;
+    flex-shrink:0;
+    transition:background .3s ease, opacity .15s;
+  }
+  #send-btn:disabled{opacity:.4;cursor:default;}
+  .input-hint{
+    text-align:center;
+    margin-top:8px;
+    font-size:11px;
+    color:var(--text-low);
+    font-family:'JetBrains Mono',monospace;
+  }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width:760px){
+    #menu-btn{display:flex;align-items:center;}
+    #sidebar{
+      position:fixed;
+      z-index:40;
+      top:0;bottom:0;left:0;
+      transform:translateX(-100%);
+      box-shadow:0 0 40px rgba(0,0,0,.5);
+    }
+    #sidebar.open{transform:translateX(0);}
+    #overlay{
+      position:fixed;inset:0;background:rgba(0,0,0,.5);
+      z-index:30;display:none;
+    }
+    #overlay.show{display:block;}
+    .user-bubble{max-width:88%;}
+    #thread{padding:20px 14px 12px;}
+    #input-wrap{padding:10px 14px 16px;}
+  }
+</style>
+</head>
+<body>
+<div id="app" data-mode="chat">
+
+  <div id="overlay"></div>
+
+  <aside id="sidebar">
+    <div class="brand"><span class="dot"></span>FORGEBOX</div>
+    <button class="new-chat-btn" id="new-chat-btn">+ NEW CHAT</button>
+    <div id="conv-list"></div>
+    <div class="sidebar-foot">Running on Claude Sonnet</div>
+  </aside>
+
+  <main id="main">
+    <div id="header">
+      <div class="header-left">
+        <button id="menu-btn" aria-label="Toggle sidebar">☰</button>
+        <span class="conv-title-display" id="conv-title-display">New chat</span>
+      </div>
+      <div class="header-right">
+        <div class="mode-toggle" id="mode-toggle">
+          <div class="slider"></div>
+          <button data-mode="chat" class="active">Chat</button>
+          <button data-mode="build">Build</button>
+        </div>
+        <button class="icon-btn" id="clear-btn" title="Clear this chat">🗑</button>
+      </div>
+    </div>
+
+    <div id="thread-wrap">
+      <div id="thread"></div>
+      <div id="empty-state" style="display:none;">
+        <h1>What are we shipping today?</h1>
+        <p id="empty-sub">Ask a coding question, or switch to Build to generate complete, runnable code.</p>
+        <div id="chip-row"></div>
+      </div>
+    </div>
+
+    <div id="input-wrap">
+      <div id="input-frame">
+        <div class="input-corner bl"></div>
+        <div class="input-corner br"></div>
+        <div id="input-box">
+          <textarea id="prompt-input" rows="1" placeholder="Ask anything about your code…"></textarea>
+          <button id="send-btn">Send ▸</button>
+        </div>
+      </div>
+      <div class="input-hint">Enter to send · Shift+Enter for a new line</div>
+    </div>
+  </main>
+</div>
+
+<script>
+Prism.plugins.autoloader.languages_path = 'https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/';
+
+// ---------------------------------------------------------------------
+// System prompts
+// ---------------------------------------------------------------------
+const CHAT_SYSTEM = "You are a sharp, friendly senior-engineer pair programmer embedded in a developer tool called Forgebox. Answer coding questions clearly and concisely. Use short fenced code blocks with accurate language tags only when code genuinely helps. Avoid unnecessary preamble or filler.";
+const BUILD_SYSTEM = "You are the Build engine inside a developer tool called Forgebox. Given a request, output complete, runnable code that fulfills it, inside one or more fenced code blocks with accurate language tags. Prefer full working files over fragments. Keep prose minimal: at most one or two short sentences before or after the code.";
+
+const CHAT_SUGGESTIONS = [
+  "Explain this regex: ^(?=.*[A-Z]).{8,}$",
+  "Why does my React state update twice?",
+  "REST vs GraphQL for a mobile app?"
+];
+const BUILD_SUGGESTIONS = [
+  "Build a REST API for a todo app in Express",
+  "Generate a Python script to scrape headlines",
+  "Write a responsive pricing page in HTML/CSS"
+];
+
+// ---------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------
+let state = {
+  conversations: [],
+  activeId: null
+};
+let idCounter = 1;
+const codeStore = {};
+let codeIdCounter = 1;
+
+function newConversation(mode){
+  const conv = {
+    id: 'c' + (idCounter++),
+    title: 'New chat',
+    mode: mode || 'chat',
+    messages: []
+  };
+  state.conversations.unshift(conv);
+  state.activeId = conv.id;
+  return conv;
+}
+
+function getActive(){
+  return state.conversations.find(c => c.id === state.activeId);
+}
+
+// ---------------------------------------------------------------------
+// Rendering helpers
+// ---------------------------------------------------------------------
+function escapeHtml(s){
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function renderInline(text){
+  let t = escapeHtml(text);
+  t = t.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
+  t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  t = t.replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, '$1<em>$2</em>');
+  return t;
+}
+
+function renderTextBlock(text){
+  const lines = text.split('\n');
+  let html = '';
+  let inList = false;
+  let paraBuf = [];
+  function flushPara(){
+    if(paraBuf.length){
+      html += '<p>' + paraBuf.join('<br>') + '</p>';
+      paraBuf = [];
+    }
+  }
+  for(const line of lines){
+    const trimmed = line.trim();
+    if(/^[-*]\s+/.test(trimmed)){
+      flushPara();
+      if(!inList){ html += '<ul>'; inList = true; }
+      html += '<li>' + renderInline(trimmed.replace(/^[-*]\s+/,'')) + '</li>';
+    } else {
+      if(inList){ html += '</ul>'; inList = false; }
+      if(trimmed === ''){ flushPara(); }
+      else paraBuf.push(renderInline(line));
+    }
+  }
+  if(inList) html += '</ul>';
+  flushPara();
+  return html;
+}
+
+function parseSegments(content){
+  const segments = [];
+  const regex = /```(\w*)\n?([\s\S]*?)```/g;
+  let last = 0, m;
+  while((m = regex.exec(content)) !== null){
+    if(m.index > last) segments.push({type:'text', text: content.slice(last, m.index)});
+    segments.push({type:'code', lang:(m[1]||'').toLowerCase(), text: m[2].replace(/\n$/, '')});
+    last = regex.lastIndex;
+  }
+  if(last < content.length) segments.push({type:'text', text: content.slice(last)});
+  return segments;
+}
+
+const LANG_MAP = {
+  js:'javascript', jsx:'jsx', ts:'typescript', tsx:'tsx', py:'python',
+  sh:'bash', shell:'bash', yml:'yaml', html:'markup', htm:'markup',
+  cs:'csharp', cpp:'cpp', cplusplus:'cpp', md:'markdown'
+};
+
+function renderCodeBlock(lang, code){
+  const id = 'code' + (codeIdCounter++);
+  codeStore[id] = code;
+  const norm = LANG_MAP[lang] || lang || '';
+  const safeLang = /^[a-z0-9]*$/i.test(norm) ? norm : '';
+  const label = lang || 'text';
+  return '<div class="code-card">' +
+    '<div class="code-card-corner tl"></div><div class="code-card-corner tr"></div>' +
+    '<div class="code-card-header">' +
+      '<span class="code-lang">' + escapeHtml(label) + '</span>' +
+      '<button class="copy-btn" data-code-id="' + id + '">Copy</button>' +
+    '</div>' +
+    '<pre><code class="language-' + (safeLang || 'none') + '" id="' + id + '">' + escapeHtml(code) + '</code></pre>' +
+  '</div>';
+}
+
+function renderMessageBody(content){
+  const segs = parseSegments(content);
+  return segs.map(s => s.type === 'code' ? renderCodeBlock(s.lang, s.text) : renderTextBlock(s.text)).join('');
+}
+
+function highlightNewCode(container){
+  container.querySelectorAll('code[class^="language-"]').forEach(el => {
+    if(!el.classList.contains('language-none')){
+      try{ Prism.highlightElement(el); }catch(e){}
+    }
+  });
+}
+
+// ---------------------------------------------------------------------
+// Thread rendering
+// ---------------------------------------------------------------------
+const threadEl = document.getElementById('thread');
+const emptyStateEl = document.getElementById('empty-state');
+const emptySub = document.getElementById('empty-sub');
+const chipRow = document.getElementById('chip-row');
+
+function renderThread(){
+  const conv = getActive();
+  threadEl.innerHTML = '';
+  if(!conv || conv.messages.length === 0){
+    emptyStateEl.style.display = 'flex';
+    threadEl.style.display = 'none';
+    renderChips();
+    return;
+  }
+  emptyStateEl.style.display = 'none';
+  threadEl.style.display = 'flex';
+
+  conv.messages.forEach(msg => {
+    const row = document.createElement('div');
+    if(msg.role === 'user'){
+      row.className = 'msg-row user';
+      const bubble = document.createElement('div');
+      bubble.className = 'user-bubble';
+      bubble.textContent = msg.content;
+      row.appendChild(bubble);
+    } else if(msg.role === 'error'){
+      row.className = 'msg-row error';
+      row.innerHTML = '<div class="err-box"><span>' + escapeHtml(msg.content) +
+        '</span><button class="retry-btn" data-retry="1">Retry</button></div>';
+    } else {
+      row.className = 'msg-row assistant';
+      row.innerHTML = '<div class="asst-marker"><span class="sq"></span>FORGEBOX</div>' +
+        '<div class="asst-body">' + renderMessageBody(msg.content) + '</div>';
+    }
+    threadEl.appendChild(row);
+  });
+  highlightNewCode(threadEl);
+  scrollToBottom();
+}
+
+function scrollToBottom(){
+  const wrap = document.getElementById('thread-wrap');
+  requestAnimationFrame(() => { wrap.scrollTop = wrap.scrollHeight; });
+}
+
+function renderChips(){
+  const conv = getActive();
+  const mode = conv ? conv.mode : 'chat';
+  const list = mode === 'build' ? BUILD_SUGGESTIONS : CHAT_SUGGESTIONS;
+  emptySub.textContent = mode === 'build'
+    ? 'Describe what to build. Forgebox will generate complete, runnable code.'
+    : 'Ask a coding question, or switch to Build to generate complete, runnable code.';
+  chipRow.innerHTML = '';
+  list.forEach(text => {
+    const chip = document.createElement('button');
+    chip.className = 'chip';
+    chip.textContent = text;
+    chip.addEventListener('click', () => {
+      promptInput.value = text;
+      sendMessage();
+    });
+    chipRow.appendChild(chip);
+  });
+}
+
+// ---------------------------------------------------------------------
+// Sidebar rendering
+// ---------------------------------------------------------------------
+const convListEl = document.getElementById('conv-list');
+const convTitleDisplay = document.getElementById('conv-title-display');
+
+function renderSidebar(){
+  convListEl.innerHTML = '';
+  state.conversations.forEach(conv => {
+    const item = document.createElement('div');
+    item.className = 'conv-item ' + (conv.mode === 'build' ? 'is-build' : 'is-chat') +
+      (conv.id === state.activeId ? ' active' : '');
+    item.innerHTML = '<span class="mode-chip"></span>' +
+      '<span class="conv-title">' + escapeHtml(conv.title) + '</span>' +
+      '<button class="conv-del" data-del="' + conv.id + '">×</button>';
+    item.addEventListener('click', (e) => {
+      if(e.target.closest('.conv-del')) return;
+      selectConversation(conv.id);
+    });
+    item.querySelector('.conv-del').addEventListener('click', (e) => {
+      e.stopPropagation();
+      deleteConversation(conv.id);
+    });
+    convListEl.appendChild(item);
+  });
+  const active = getActive();
+  convTitleDisplay.textContent = active ? active.title : 'New chat';
+}
+
+function selectConversation(id){
+  state.activeId = id;
+  applyModeToUI();
+  renderSidebar();
+  renderThread();
+  closeSidebarOnMobile();
+}
+
+function deleteConversation(id){
+  const idx = state.conversations.findIndex(c => c.id === id);
+  if(idx === -1) return;
+  state.conversations.splice(idx, 1);
+  if(state.activeId === id){
+    if(state.conversations.length){
+      state.activeId = state.conversations[0].id;
+    } else {
+      newConversation('chat');
+    }
+  }
+  applyModeToUI();
+  renderSidebar();
+  renderThread();
+}
+
+// ---------------------------------------------------------------------
+// Mode toggle
+// ---------------------------------------------------------------------
+const appEl = document.getElementById('app');
+const modeToggleEl = document.getElementById('mode-toggle');
+const promptInput = document.getElementById('prompt-input');
+
+function applyModeToUI(){
+  const conv = getActive();
+  const mode = conv ? conv.mode : 'chat';
+  appEl.setAttribute('data-mode', mode);
+  modeToggleEl.querySelectorAll('button').forEach(b => {
+    b.classList.toggle('active', b.dataset.mode === mode);
+  });
+  promptInput.placeholder = mode === 'build'
+    ? 'Describe what to build…'
+    : 'Ask anything about your code…';
+  document.getElementById('send-btn').textContent = mode === 'build' ? 'Build ▸' : 'Send ▸';
+  if(conv && conv.messages.length === 0) renderChips();
+}
+
+modeToggleEl.querySelectorAll('button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const conv = getActive();
+    if(!conv) return;
+    conv.mode = btn.dataset.mode;
+    applyModeToUI();
+    renderSidebar();
+  });
+});
+
+// ---------------------------------------------------------------------
+// API call
+// ---------------------------------------------------------------------
+async function callClaude(messages, mode){
+  const systemPrompt = mode === 'build' ? BUILD_SYSTEM : CHAT_SYSTEM;
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 1000,
+      system: systemPrompt,
+      messages: messages.map(m => ({ role: m.role, content: m.content }))
+    })
+  });
+  if(!response.ok){
+    throw new Error('Request failed (' + response.status + ')');
+  }
+  const data = await response.json();
+  return (data.content || []).map(b => b.type === 'text' ? b.text : '').join('\n').trim();
+}
+
+// ---------------------------------------------------------------------
+// Send flow
+// ---------------------------------------------------------------------
+const sendBtn = document.getElementById('send-btn');
+let isSending = false;
+
+async function sendMessage(){
+  if(isSending) return;
+  const text = promptInput.value.trim();
+  if(!text) return;
+
+  let conv = getActive();
+  if(!conv) conv = newConversation('chat');
+
+  conv.messages.push({ role:'user', content:text });
+  if(conv.messages.filter(m => m.role === 'user').length === 1){
+    conv.title = text.length > 38 ? text.slice(0,38) + '…' : text;
+  }
+  promptInput.value = '';
+  autoResize();
+  renderSidebar();
+  renderThread();
+
+  await runAssistantTurn(conv);
+}
+
+async function runAssistantTurn(conv){
+  isSending = true;
+  sendBtn.disabled = true;
+
+  const loadingRow = document.createElement('div');
+  loadingRow.className = 'msg-row assistant';
+  loadingRow.innerHTML = '<div class="asst-marker"><span class="sq"></span>FORGEBOX</div>' +
+    '<div class="loading-row"><div class="pulse-sq"><span></span><span></span><span></span></div>' +
+    '<span class="loading-label">' + (conv.mode === 'build' ? 'building' : 'thinking') + '…</span></div>';
+  threadEl.appendChild(loadingRow);
+  scrollToBottom();
+
+  try{
+    const history = conv.messages.filter(m => m.role === 'user' || m.role === 'assistant');
+    const reply = await callClaude(history, conv.mode);
+    conv.messages.push({ role:'assistant', content: reply || '(no response)' });
+  }catch(err){
+    conv.messages.push({ role:'error', content: err.message || 'Something went wrong.' });
+  }
+
+  isSending = false;
+  sendBtn.disabled = false;
+  renderThread();
+}
+
+sendBtn.addEventListener('click', sendMessage);
+promptInput.addEventListener('keydown', (e) => {
+  if(e.key === 'Enter' && !e.shiftKey){
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+function autoResize(){
+  promptInput.style.height = 'auto';
+  promptInput.style.height = Math.min(promptInput.scrollHeight, 160) + 'px';
+}
+promptInput.addEventListener('input', autoResize);
+
+// ---------------------------------------------------------------------
+// Copy buttons + retry (event delegation)
+// ---------------------------------------------------------------------
+threadEl.addEventListener('click', (e) => {
+  const copyBtn = e.target.closest('.copy-btn');
+  if(copyBtn){
+    const id = copyBtn.dataset.codeId;
+    const code = codeStore[id] || '';
+    navigator.clipboard.writeText(code).then(() => {
+      copyBtn.textContent = 'Copied';
+      copyBtn.classList.add('copied');
+      setTimeout(() => { copyBtn.textContent = 'Copy'; copyBtn.classList.remove('copied'); }, 1400);
+    }).catch(() => {});
+    return;
+  }
+  const retryBtn = e.target.closest('.retry-btn');
+  if(retryBtn){
+    const conv = getActive();
+    if(!conv) return;
+    // drop the trailing error message, retry last user turn
+    const lastErrIdx = conv.messages.length - 1;
+    if(conv.messages[lastErrIdx] && conv.messages[lastErrIdx].role === 'error'){
+      conv.messages.splice(lastErrIdx, 1);
+    }
+    renderThread();
+    runAssistantTurn(conv);
+  }
+});
+
+// ---------------------------------------------------------------------
+// New chat / clear
+// ---------------------------------------------------------------------
+document.getElementById('new-chat-btn').addEventListener('click', () => {
+  const currentMode = getActive() ? getActive().mode : 'chat';
+  newConversation(currentMode);
+  applyModeToUI();
+  renderSidebar();
+  renderThread();
+  closeSidebarOnMobile();
+  promptInput.focus();
+});
+
+document.getElementById('clear-btn').addEventListener('click', () => {
+  const conv = getActive();
+  if(!conv) return;
+  conv.messages = [];
+  conv.title = 'New chat';
+  renderSidebar();
+  renderThread();
+});
+
+// ---------------------------------------------------------------------
+// Mobile sidebar drawer
+// ---------------------------------------------------------------------
+const sidebarEl = document.getElementById('sidebar');
+const overlayEl = document.getElementById('overlay');
+document.getElementById('menu-btn').addEventListener('click', () => {
+  sidebarEl.classList.toggle('open');
+  overlayEl.classList.toggle('show');
+});
+overlayEl.addEventListener('click', closeSidebarOnMobile);
+function closeSidebarOnMobile(){
+  sidebarEl.classList.remove('open');
+  overlayEl.classList.remove('show');
+}
+
+// ---------------------------------------------------------------------
+// Init
+// ---------------------------------------------------------------------
+newConversation('chat');
+applyModeToUI();
+renderSidebar();
+renderThread();
+</script>
+</body>
+</html>
